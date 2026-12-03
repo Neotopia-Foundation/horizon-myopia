@@ -2,8 +2,9 @@
 
 ### Budget Visibility, Patch Recovery, and Observed Regimes of Step-Budget Pressure
 
-[![Preprint PDF](https://img.shields.io/badge/Preprint-PDF%20(12%20pages)-b31b1b.svg)](https://github.com/Neotopia-Foundation/horizon-myopia/releases/download/v1.0.0/main.pdf)
-[![Release v1.0.0](https://img.shields.io/badge/Release-v1.0.0-2ea44f.svg)](https://github.com/Neotopia-Foundation/horizon-myopia/releases/tag/v1.0.0)
+[![DOI](https://zenodo.org/badge/github/1482108399.svg)](https://doi.org/10.5281/zenodo.24784737)
+[![Preprint PDF](https://img.shields.io/badge/Preprint-PDF%20(12%20pages)-b31b1b.svg)](https://github.com/Neotopia-Foundation/horizon-myopia/releases/download/v1.0.1/main.pdf)
+[![Release v1.0.1](https://img.shields.io/badge/Release-v1.0.1-2ea44f.svg)](https://github.com/Neotopia-Foundation/horizon-myopia/releases/tag/v1.0.1)
 [![Benchmark](https://img.shields.io/badge/Benchmark-SWE--bench%20Verified-blue.svg)](https://www.swebench.com/)
 [![Evaluator](https://img.shields.io/badge/Grader-swebench%3D%3D4.1.0-orange.svg)](https://github.com/SWE-bench/SWE-bench)
 [![Live Episodes](https://img.shields.io/badge/Valid%20Live%20Episodes-1%2C681-6f42c1.svg)](#study-ledger)
@@ -149,6 +150,8 @@ DIFF-IN-DIFF (GPT - Claude): +34.0pp | 95% paired bootstrap CI [+23.0, +45.0]pp
   title  = {Horizon Myopia in Coding Agents: Budget Visibility, Patch Recovery, and Observed Regimes of Step-Budget Pressure},
   author = {Kusmierek, Maksymilian},
   year   = {2026},
+  doi    = {10.5281/zenodo.24784737},
+  url    = {https://doi.org/10.5281/zenodo.24784737},
   howpublished = {Neotopia Foundation Preprint, \url{https://github.com/Neotopia-Foundation/horizon-myopia}}
 }
 ```

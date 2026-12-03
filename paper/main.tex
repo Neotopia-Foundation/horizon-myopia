@@ -34,7 +34,7 @@
   Maksymilian Kusmierek\\
   Neotopia Foundation\\
   \texttt{max@neotopia.foundation}\\
-  \small Code, raw evaluation reports \& audit CSV: \url{https://github.com/Neotopia-Foundation/horizon-myopia}
+  \small Code, data \& audit CSV: \url{https://github.com/Neotopia-Foundation/horizon-myopia} (DOI: \url{https://doi.org/10.5281/zenodo.24784737})
 }
 \date{December 2026}
 
@@ -401,7 +401,7 @@ Table~\ref{tab:repos} reports exact per-repository task counts across our nested
 
 \section{Complete Live Episode Ledger and Reproducibility Package}
 \label{app:ledger}
-All tables, Newcombe paired score 95\% CIs, exact McNemar $p$-values, the 10,000-resample paired bootstrap CI for $\Delta_{\text{GPT}} - \Delta_{\text{Claude}}$, the 37/37 empty-diff attribution, and the 400-row per-task audit table (\texttt{results/per\_task\_exp3\_audit.csv}) are publicly archived at \url{https://github.com/Neotopia-Foundation/horizon-myopia} (tagged release \texttt{v1.0.0}) and reproduced deterministically via \texttt{python3 scripts/reproduce\_tables.py}.
+All tables, Newcombe paired score 95\% CIs, exact McNemar $p$-values, the 10,000-resample paired bootstrap CI for $\Delta_{\text{GPT}} - \Delta_{\text{Claude}}$, the 37/37 empty-diff attribution, and the 400-row per-task audit table (\texttt{results/per\_task\_exp3\_audit.csv}) are publicly archived at \url{https://github.com/Neotopia-Foundation/horizon-myopia} (Zenodo DOI: \url{https://doi.org/10.5281/zenodo.24784737}) and reproduced deterministically via \texttt{python3 scripts/reproduce\_tables.py}.
 Table~\ref{tab:ledger} enumerates every valid completed live episode (\textbf{1,681 valid completed live episodes} = 1,329 \texttt{Submitted} + 352 \texttt{LimitsExceeded}, yielding 1,580 graded non-empty patches [1,329 submitted + 251 salvaged] and 101 ungraded episodes [85 empty measured diffs + 16 Phase-0/HA-0 timeouts without salvage capture]; excluding 9 \texttt{missing} episodes across 1,690 scheduled study episodes, plus 11 parser-fix reruns on Native Multi-Tool and 24 completion reruns on \texttt{gpt62sol\_fresh100\_blind}).
 
 \begin{table}[h]
