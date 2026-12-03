@@ -8,7 +8,7 @@
 [![Evaluator](https://img.shields.io/badge/Grader-swebench%3D%3D4.1.0-orange.svg)](https://github.com/SWE-bench/SWE-bench)
 [![Live Episodes](https://img.shields.io/badge/Valid%20Live%20Episodes-1%2C681-6f42c1.svg)](#study-ledger)
 
-**Author:** Maksymilian Kusmierek — [Neotopia Foundation](https://github.com/Neotopia-Foundation) (`maksymilian@neotopia.foundation`)
+**Author:** Maksymilian Kusmierek — [Neotopia Foundation](https://github.com/Neotopia-Foundation) (`max@neotopia.foundation`)
 
 ---
 
