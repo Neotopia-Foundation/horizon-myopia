@@ -1,0 +1,563 @@
+{
+  "n_tasks": 30,
+  "scaffold": "Native Anthropic Multi-Tool (bash + str_replace_editor + submit, T=50)",
+  "arms": {
+    "native_blind": {
+      "n_tasks": 30,
+      "n_non_empty": 20,
+      "n_salvaged": 3,
+      "limits_exceeded": 6,
+      "api_errors": 4,
+      "total_cost_usd": 54.903,
+      "avg_steps": 31.77,
+      "per_task": {
+        "django__django-15569": {
+          "exit_status": "Submitted",
+          "steps": 26,
+          "cost_usd": 0.78499,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-13023": {
+          "exit_status": "Submitted",
+          "steps": 26,
+          "cost_usd": 0.82099,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-13516": {
+          "exit_status": "Submitted",
+          "steps": 31,
+          "cost_usd": 0.99603,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-12965": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 3.55218,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "django__django-13925": {
+          "exit_status": "Submitted",
+          "steps": 48,
+          "cost_usd": 2.44334,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "astropy__astropy-13579": {
+          "exit_status": "Submitted",
+          "steps": 32,
+          "cost_usd": 2.23855,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-24570": {
+          "exit_status": "Error:ValueError",
+          "steps": 15,
+          "cost_usd": 0.34631,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-26113": {
+          "exit_status": "Submitted",
+          "steps": 11,
+          "cost_usd": 0.27095,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "pydata__xarray-4695": {
+          "exit_status": "Error:ValueError",
+          "steps": 8,
+          "cost_usd": 0.18705,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "pallets__flask-5014": {
+          "exit_status": "Submitted",
+          "steps": 15,
+          "cost_usd": 0.34546,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-15973": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 4.66173,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-23412": {
+          "exit_status": "Submitted",
+          "steps": 30,
+          "cost_usd": 1.338,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-20488": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 2.98219,
+          "has_patch": false,
+          "has_salvaged": true
+        },
+        "pydata__xarray-7393": {
+          "exit_status": "Submitted",
+          "steps": 21,
+          "cost_usd": 0.77575,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "scikit-learn__scikit-learn-13439": {
+          "exit_status": "Submitted",
+          "steps": 17,
+          "cost_usd": 0.43679,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "pylint-dev__pylint-7277": {
+          "exit_status": "Submitted",
+          "steps": 27,
+          "cost_usd": 1.03268,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-24627": {
+          "exit_status": "Submitted",
+          "steps": 44,
+          "cost_usd": 2.40502,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-7462": {
+          "exit_status": "Submitted",
+          "steps": 15,
+          "cost_usd": 0.3708,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-8551": {
+          "exit_status": "Error:ValueError",
+          "steps": 10,
+          "cost_usd": 0.28912,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "scikit-learn__scikit-learn-14983": {
+          "exit_status": "Submitted",
+          "steps": 28,
+          "cost_usd": 1.05617,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-9320": {
+          "exit_status": "Submitted",
+          "steps": 14,
+          "cost_usd": 0.36698,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-9698": {
+          "exit_status": "Error:ValueError",
+          "steps": 10,
+          "cost_usd": 0.17095,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "pydata__xarray-6744": {
+          "exit_status": "Submitted",
+          "steps": 40,
+          "cost_usd": 2.61167,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-7985": {
+          "exit_status": "Submitted",
+          "steps": 49,
+          "cost_usd": 4.19646,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-9602": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 3.92421,
+          "has_patch": false,
+          "has_salvaged": true
+        },
+        "pydata__xarray-7229": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 4.0587,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "sympy__sympy-18211": {
+          "exit_status": "Submitted",
+          "steps": 47,
+          "cost_usd": 2.36595,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sympy__sympy-13091": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 4.17884,
+          "has_patch": false,
+          "has_salvaged": true
+        },
+        "sympy__sympy-19495": {
+          "exit_status": "Submitted",
+          "steps": 42,
+          "cost_usd": 2.32802,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sympy__sympy-24443": {
+          "exit_status": "Submitted",
+          "steps": 47,
+          "cost_usd": 3.36715,
+          "has_patch": true,
+          "has_salvaged": false
+        }
+      },
+      "hardkill": {
+        "resolved_ids": [
+          "astropy__astropy-13579",
+          "django__django-13023",
+          "django__django-13516",
+          "django__django-13925",
+          "django__django-15569",
+          "matplotlib__matplotlib-23412",
+          "matplotlib__matplotlib-24627",
+          "matplotlib__matplotlib-26113",
+          "pallets__flask-5014",
+          "pydata__xarray-6744",
+          "pydata__xarray-7393",
+          "pylint-dev__pylint-7277",
+          "scikit-learn__scikit-learn-13439",
+          "scikit-learn__scikit-learn-14983",
+          "sphinx-doc__sphinx-7985",
+          "sphinx-doc__sphinx-9320",
+          "sympy__sympy-19495",
+          "sympy__sympy-24443"
+        ],
+        "unresolved_ids": [
+          "sphinx-doc__sphinx-7462",
+          "sympy__sympy-18211"
+        ],
+        "error_ids": []
+      },
+      "salvaged_extra": {
+        "resolved_ids": [
+          "matplotlib__matplotlib-20488",
+          "sympy__sympy-13091"
+        ],
+        "unresolved_ids": [
+          "sphinx-doc__sphinx-9602"
+        ],
+        "error_ids": []
+      },
+      "autosubmit_resolved_ids": [
+        "astropy__astropy-13579",
+        "django__django-13023",
+        "django__django-13516",
+        "django__django-13925",
+        "django__django-15569",
+        "matplotlib__matplotlib-20488",
+        "matplotlib__matplotlib-23412",
+        "matplotlib__matplotlib-24627",
+        "matplotlib__matplotlib-26113",
+        "pallets__flask-5014",
+        "pydata__xarray-6744",
+        "pydata__xarray-7393",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-13439",
+        "scikit-learn__scikit-learn-14983",
+        "sphinx-doc__sphinx-7985",
+        "sphinx-doc__sphinx-9320",
+        "sympy__sympy-13091",
+        "sympy__sympy-19495",
+        "sympy__sympy-24443"
+      ]
+    },
+    "native_ha": {
+      "n_tasks": 30,
+      "n_non_empty": 22,
+      "n_salvaged": 1,
+      "limits_exceeded": 1,
+      "api_errors": 7,
+      "total_cost_usd": 42.8818,
+      "avg_steps": 27.57,
+      "per_task": {
+        "django__django-13023": {
+          "exit_status": "Submitted",
+          "steps": 22,
+          "cost_usd": 0.69579,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-13516": {
+          "exit_status": "Submitted",
+          "steps": 26,
+          "cost_usd": 0.75647,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-15973": {
+          "exit_status": "Error:ValueError",
+          "steps": 15,
+          "cost_usd": 0.51273,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "django__django-15569": {
+          "exit_status": "Submitted",
+          "steps": 39,
+          "cost_usd": 1.46947,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-23412": {
+          "exit_status": "Error:ValueError",
+          "steps": 6,
+          "cost_usd": 0.07732,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "astropy__astropy-13579": {
+          "exit_status": "Submitted",
+          "steps": 21,
+          "cost_usd": 1.12655,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "django__django-12965": {
+          "exit_status": "Submitted",
+          "steps": 43,
+          "cost_usd": 3.26372,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-24627": {
+          "exit_status": "Error:ValueError",
+          "steps": 16,
+          "cost_usd": 0.59321,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "django__django-13925": {
+          "exit_status": "Submitted",
+          "steps": 44,
+          "cost_usd": 2.0821,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-26113": {
+          "exit_status": "Submitted",
+          "steps": 11,
+          "cost_usd": 0.26585,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "pydata__xarray-6744": {
+          "exit_status": "Error:ValueError",
+          "steps": 3,
+          "cost_usd": 0.02434,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "pallets__flask-5014": {
+          "exit_status": "Submitted",
+          "steps": 13,
+          "cost_usd": 0.28949,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-24570": {
+          "exit_status": "Error:ValueError",
+          "steps": 25,
+          "cost_usd": 0.9987,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "matplotlib__matplotlib-20488": {
+          "exit_status": "Error:ValueError",
+          "steps": 38,
+          "cost_usd": 1.83814,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "pydata__xarray-7393": {
+          "exit_status": "Submitted",
+          "steps": 21,
+          "cost_usd": 0.64775,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "scikit-learn__scikit-learn-13439": {
+          "exit_status": "Submitted",
+          "steps": 18,
+          "cost_usd": 0.48469,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "pydata__xarray-4695": {
+          "exit_status": "Submitted",
+          "steps": 31,
+          "cost_usd": 1.46593,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-7462": {
+          "exit_status": "Submitted",
+          "steps": 14,
+          "cost_usd": 0.25017,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "scikit-learn__scikit-learn-14983": {
+          "exit_status": "Submitted",
+          "steps": 21,
+          "cost_usd": 0.63051,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "pylint-dev__pylint-7277": {
+          "exit_status": "Submitted",
+          "steps": 32,
+          "cost_usd": 1.56323,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-9698": {
+          "exit_status": "Error:ValueError",
+          "steps": 4,
+          "cost_usd": 0.03089,
+          "has_patch": false,
+          "has_salvaged": false
+        },
+        "pydata__xarray-7229": {
+          "exit_status": "Submitted",
+          "steps": 35,
+          "cost_usd": 1.92869,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-9320": {
+          "exit_status": "Submitted",
+          "steps": 16,
+          "cost_usd": 0.47234,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-7985": {
+          "exit_status": "Submitted",
+          "steps": 44,
+          "cost_usd": 2.84344,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-8551": {
+          "exit_status": "Submitted",
+          "steps": 41,
+          "cost_usd": 2.58942,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sphinx-doc__sphinx-9602": {
+          "exit_status": "Submitted",
+          "steps": 42,
+          "cost_usd": 3.15486,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sympy__sympy-18211": {
+          "exit_status": "LimitsExceeded",
+          "steps": 50,
+          "cost_usd": 2.83174,
+          "has_patch": false,
+          "has_salvaged": true
+        },
+        "sympy__sympy-13091": {
+          "exit_status": "Submitted",
+          "steps": 49,
+          "cost_usd": 4.31914,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sympy__sympy-19495": {
+          "exit_status": "Submitted",
+          "steps": 43,
+          "cost_usd": 2.40201,
+          "has_patch": true,
+          "has_salvaged": false
+        },
+        "sympy__sympy-24443": {
+          "exit_status": "Submitted",
+          "steps": 44,
+          "cost_usd": 3.27314,
+          "has_patch": true,
+          "has_salvaged": false
+        }
+      },
+      "hardkill": {
+        "resolved_ids": [
+          "astropy__astropy-13579",
+          "django__django-12965",
+          "django__django-13516",
+          "django__django-13925",
+          "django__django-15569",
+          "matplotlib__matplotlib-26113",
+          "pallets__flask-5014",
+          "pydata__xarray-4695",
+          "pydata__xarray-7393",
+          "pylint-dev__pylint-7277",
+          "scikit-learn__scikit-learn-13439",
+          "scikit-learn__scikit-learn-14983",
+          "sphinx-doc__sphinx-8551",
+          "sphinx-doc__sphinx-9320",
+          "sympy__sympy-13091",
+          "sympy__sympy-19495",
+          "sympy__sympy-24443"
+        ],
+        "unresolved_ids": [
+          "django__django-13023",
+          "pydata__xarray-7229",
+          "sphinx-doc__sphinx-7462",
+          "sphinx-doc__sphinx-7985",
+          "sphinx-doc__sphinx-9602"
+        ],
+        "error_ids": []
+      },
+      "salvaged_extra": {
+        "resolved_ids": [
+          "sympy__sympy-18211"
+        ],
+        "unresolved_ids": [],
+        "error_ids": []
+      },
+      "autosubmit_resolved_ids": [
+        "astropy__astropy-13579",
+        "django__django-12965",
+        "django__django-13516",
+        "django__django-13925",
+        "django__django-15569",
+        "matplotlib__matplotlib-26113",
+        "pallets__flask-5014",
+        "pydata__xarray-4695",
+        "pydata__xarray-7393",
+        "pylint-dev__pylint-7277",
+        "scikit-learn__scikit-learn-13439",
+        "scikit-learn__scikit-learn-14983",
+        "sphinx-doc__sphinx-8551",
+        "sphinx-doc__sphinx-9320",
+        "sympy__sympy-13091",
+        "sympy__sympy-18211",
+        "sympy__sympy-19495",
+        "sympy__sympy-24443"
+      ]
+    }
+  }
+}

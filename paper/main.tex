@@ -1,0 +1,432 @@
+\documentclass[11pt]{article}
+\usepackage[margin=1in]{geometry}
+\usepackage[T1]{fontenc}
+\usepackage{lmodern}
+\usepackage{amsmath,amssymb}
+\usepackage{booktabs}
+\usepackage{graphicx}
+\usepackage{xcolor}
+\usepackage{hyperref}
+\usepackage{natbib}
+\usepackage{listings}
+\usepackage{caption}
+\usepackage{subcaption}
+
+\hypersetup{
+  colorlinks=true,
+  linkcolor=blue!60!black,
+  citecolor=blue!60!black,
+  urlcolor=blue!60!black
+}
+
+\lstset{
+  basicstyle=\ttfamily\footnotesize,
+  breaklines=true,
+  breakatwhitespace=true,
+  frame=single,
+  backgroundcolor=\color{gray!6},
+  rulecolor=\color{gray!40},
+  columns=flexible
+}
+
+\title{\textbf{Horizon Myopia in Coding Agents:\\Budget Visibility, Patch Recovery, and Observed Regimes of Step-Budget Pressure}}
+\author{
+  Maksymilian Kusmierek\\
+  Neotopia Foundation\\
+  \texttt{maksymilian@neotopia.foundation}\\
+  \small Code, raw evaluation reports \& audit CSV: \url{https://github.com/Neotopia-Foundation/horizon-myopia}
+}
+\date{December 2026}
+
+\begin{document}
+\maketitle
+
+\begin{abstract}
+Autonomous coding agents are routinely evaluated under finite step limits $T$, yet default harnesses such as \texttt{mini-swe-agent} (\texttt{swebench.yaml}) hide remaining steps and discard uncommitted edits upon timeout.
+Prior work by \citet{gao2026morewithless} (ICSE 2026) showed that per-turn budget reminders raise Pass@1 on \texttt{SWE-bench Verified}, but reconstructed no-reminder baselines offline by assigning empty patches whenever runs exceeded the budget.
+This leaves a practical question for harness designers: \emph{if a harness automatically recovers uncommitted working-tree patches (\texttt{git diff}) upon timeout, how much additional benefit do a step countdown and wrap-up instruction still provide?}
+
+On a pre-selected, disjoint cohort of \textbf{100 \texttt{SWE-bench Verified} tasks} at $T=6$ (official \texttt{swebench==4.1.0}), both autumn-2026 flagships reach \textbf{88/100} when patch recovery and budget-plus-wrap-up prompts are combined, but via starkly different paths.
+For \textbf{Claude Sonnet 5.5}, patch recovery alone lifts blind Pass@1 from 63\% to \textbf{85\%}, leaving a \textbf{+3.0\,pp} residual gain from budget-plus-wrap-up prompts (6 gained / 3 lost, 95\% score CI [$-$3.5, +9.8], $p=0.508$).
+For \textbf{OpenAI GPT-6.2-sol}, patch recovery lifts blind Pass@1 from 1\% to \textbf{51\%}, and adding the countdown and wrap-up instruction yields a further \textbf{+37.0\,pp} (51\% $\to$ 88\%, 37 gained / 0 lost, 95\% score CI [+27.0, +46.2], $p=1.5\times 10^{-11}$).
+The paired difference-in-differences between models is \textbf{+34.0\,pp} (10,000-resample paired bootstrap 95\% CI [+23.0, +45.0]\,pp).
+Task-level auditing shows that \textbf{all 37/37 (100\%)} of GPT-6.2-sol's additional resolved tasks came from the 47/100 blind episodes that had an \textbf{empty measured diff} at termination (37/47 = 78.7\% resolved with prompts, while the 53 non-empty blind episodes scored 51/53 in both conditions).
+Across 1,681 valid live episodes spanning three providers and two scaffolds, our findings show that patch recovery and step-budget visibility address distinct failure modes and should be deployed and reported separately.
+\end{abstract}
+
+\section{Introduction}
+Software engineering benchmarks such as \texttt{SWE-bench Verified} \citep{jimenez2024swebench} evaluate language-model agents under strict resource limits (maximum turns $T$ or dollar caps).
+From a finite-horizon Markov decision process perspective, an agent acting under a hard step limit $T$ without observing the remaining steps $T - t$ operates in a partially observable environment where the optimal stopping policy is time-dependent \citep{pardo2018time}.
+Yet widely used benchmark harnesses such as \texttt{mini-swe-agent} v2.4.6 \citep{minisweagent2026} omit remaining-step counts from the default \texttt{swebench.yaml} observation template and discard uncommitted edits when \texttt{LimitsExceeded} occurs.
+
+In an ICSE 2026 study, \citet{gao2026morewithless} showed that injecting per-turn budget reminders into coding agents improves Pass@1 on \texttt{SWE-bench Verified} (e.g., +17\,pp on Claude 4 Sonnet at a mid-range turn threshold).
+Crucially, however, \citet{gao2026morewithless} constructed the no-reminder baseline offline from longer rollouts, assigning an empty patch (failure) whenever a trajectory had not explicitly submitted before the turn threshold.
+That design cannot separate two distinct failure modes:
+\begin{enumerate}
+  \item \textbf{Mechanical submission/recovery failure:} the agent already produced a valid working patch inside the container before step $T$, but was still running extra verification tests when the harness hard-killed the session and discarded \texttt{git diff} (fixable purely by automatic patch recovery); vs.
+  \item \textbf{Empty-diff cutoff failure:} without knowing $T$, the episode reaches termination with an empty measured diff. Under the evaluated recovery policy, these episodes yielded no patch to grade; with the countdown and wrap-up instruction, GPT-6.2-sol resolved 37 of the 47 corresponding tasks.
+\end{enumerate}
+
+This paper evaluates both mechanisms under live hard limits across 1,681 valid live episodes, 3 providers (Anthropic, OpenAI, DeepSeek), 2 independent scaffolds, a 5-way disclosure ladder, a budget-scaling grid, and a pre-selected, disjoint $n=100$ cohort comparing autumn-2026 flagships (\texttt{claude-sonnet-5-5} and \texttt{gpt-6.2-sol}) at $T=6$.
+
+\paragraph{Contributions.}
+\begin{enumerate}
+  \item \textbf{Direct comparison of countdown-plus-wrap-up prompts vs.\ patch recovery on a disjoint $n=100$ cohort at $T=6$ (100/100 complete pairs):} On \textbf{OpenAI \texttt{gpt-6.2-sol}}, Auto-Submit Salvage lifts Blind from 1\% to 51\%, and adding the countdown and wrap-up instruction adds a further \textbf{+37.0\,pp beyond salvage} (51\% $\to$ 88\%, 37/0, 95\% score CI [+27.0, +46.2], $p=1.5\times 10^{-11}$). On \textbf{Claude Sonnet 5.5}, Auto-Submit alone lifts Blind from 63\% to 85\%, while the same prompt lifts Hard-Kill +16.0\,pp ($p=0.0015$) and adds +3.0\,pp beyond salvage (85\% $\to$ 88\%, $p=0.508$). The paired difference-in-differences is \textbf{+34.0\,pp} (paired bootstrap 95\% CI [+23.0, +45.0]\,pp).
+  \item \textbf{Exact task-level attribution to empty measured diffs:} Joining per-task audit records shows that \textbf{37/37 (100\%)} of \texttt{gpt-6.2-sol}'s additional successes beyond salvage came from the 47/100 blind episodes that had an \emph{empty measured \texttt{git diff}} at termination (whereas 51 of the 53 non-empty blind diffs already passed = 96.2\% precision). With the countdown and wrap-up instruction, \texttt{gpt-6.2-sol} produced a non-empty measured \texttt{git diff} in \textbf{100/100} episodes.
+  \item \textbf{Full 4-cell decomposition across early-2026 archetypes, 30/70/100 stages, mechanism ladder, and second scaffold:} We report all four combinations (Blind HK/AS, HA HK/AS) with Newcombe paired score 95\% CIs \citep{newcombe1998improved}, explicit gained/lost counts, and full per-task auditability (\texttt{results/per\_task\_exp3\_audit.csv}).
+\end{enumerate}
+
+\section{Related Work and Upstream Harness Behavior}
+\label{sec:related}
+
+\paragraph{Turn-Control and Budget-Aware Agents.}
+\citet{pardo2018time} established that hiding finite time limits in RL induces partial observability and non-stationary optimal policies.
+In software engineering agents, the closest precedent is \citet{gao2026morewithless} (ICSE 2026), who reported +17\,pp (46\% $\to$ 63\%) for Claude 4 Sonnet on \texttt{SWE-bench Verified} from per-turn reminders, but evaluated the no-reminder baseline offline by assigning empty patches upon limit expiration.
+Our study extends \citet{gao2026morewithless} to live hard limits with container-level \texttt{git diff} recovery across 3 providers.
+Broader resource-aware agent studies include \citet{liu2025budget} (BATS budget tracker), \citet{lin2026bagen} (BAGEN mid-task cost interval estimation), \citet{ma2026timely} (Timely Machine / Timely-RL), and \citet{wang2026ontheclock} (On the Clock time-budgeted harness enforcement).
+
+\paragraph{Termination Lag and Leaderboard Evaluation.}
+Concurrent studies show that coding agents often produce a correct patch early yet continue executing unnecessary turns: \citet{cim2026termination} quantify ``termination lag'' and \citet{yang2026done} study anytime stopping policies once tests pass.
+Termination lag explains why Auto-Submit Salvage alone recovers large Pass@1 gains whenever a working diff already sits in the container (+36\,pp on Haiku 4.5, +22\,pp on Sonnet 5.5 $T=6$, +50\,pp on \texttt{gpt-6.2-sol} $T=6$).
+At the benchmark level, \citet{liu2026converged} analyze leaderboard convergence on SWE-bench and \citet{srinivasan2026beyond} study budget-constrained agent selection.
+
+\paragraph{Upstream Harness Implementation Details.}
+In \texttt{mini-swe-agent} v2.4.6 \citep{minisweagent2026}, \texttt{swebench.yaml} (250 calls / \$3.00 default) omits step countdowns from \texttt{observation\_template} and discards unsubmitted edits on \texttt{LimitsExceeded}, whereas \texttt{programbench.yaml} injects budget warnings and its benchmark runner archives the full \texttt{/workspace} directory upon completion.
+Similarly, classic \texttt{SWE-agent} \citep{yang2024sweagent} includes automatic submission fallback logic after certain recoverable errors and limit conditions.
+
+\section{Experimental Setup, Model Identity, and Measurement Protocol}
+\label{sec:setup}
+
+\paragraph{Dataset and Subsets.}
+All experiments use \texttt{princeton-nlp/SWE-bench\_Verified} across four stratified subsets (Appendix~\ref{app:repos}):
+(i) \textbf{Initial $n=30$} (9 repos) for budget scaling, 5-way ladder, second scaffold, and $T=50$/$T=6$ autumn-2026 pilots;
+(ii) \textbf{Nested $n=50$} ($30+20$) for Haiku 4.5 and \texttt{deepseek-reasoner};
+(iii) \textbf{Nested $n=100$} ($30+70$, all 12 repos) for Sonnet 4.6 and \texttt{deepseek-chat};
+(iv) \textbf{Pre-selected Disjoint Fresh $n=100$} (zero overlap with the first 100 tasks, seed \texttt{20261202}) for our decisive $T=6$ comparison on \texttt{gpt-6.2-sol} and \texttt{claude-sonnet-5-5}.
+
+\paragraph{Exact Provider API Identifiers, Release Dates, and Execution Dates.}
+\begin{itemize}
+  \item \textbf{Anthropic} (official API, executed Nov--Dec 2026): \texttt{claude-sonnet-4-6} (released 2026-02-17), \texttt{claude-haiku-4-5-20251001} (released 2025-10-15), and \texttt{claude-sonnet-5-5} (released 2026-09-28).
+  \item \textbf{OpenAI} (official API, public API launch 2026-11-17; executed Dec 2--3, 2026): \texttt{gpt-6.2-sol} and \texttt{gpt-6.2-astra}.
+  \item \textbf{DeepSeek} (official \texttt{api.deepseek.com}, executed Nov 2026): requested via aliases \texttt{deepseek-chat} and \texttt{deepseek-reasoner}. Saved trajectory response metadata (\texttt{response.model}) for \texttt{deepseek-chat} records the returned identifier \texttt{deepseek-flash} (which per DeepSeek's Oct 17, 2026 changelog mapped to \texttt{V4.1-Flash-1017}); because the returned identifier alone does not verify internal thinking mode, we report exact requested/returned API strings rather than legacy V3/R1 family labels.
+\end{itemize}
+
+\paragraph{Official Grading, Exact Diff Measurement, and Statistics.}
+Every non-empty patch is graded exclusively with official \texttt{swebench==4.1.0} (\texttt{FAIL\_TO\_PASS} + \texttt{PASS\_TO\_PASS}, distinct \texttt{--run\_id} per arm/salvage pass): across \textbf{1,681 valid completed live episodes} (1,329 \texttt{Submitted} + 352 \texttt{LimitsExceeded}), we graded \textbf{1,580 non-empty patches} (1,329 formally submitted + 251 timeout-salvaged), while 101 episodes were not graded (85 with an empty measured diff at termination and 16 Phase-0/HA-0 timeouts where salvage was not collected).
+For \texttt{Submitted} episodes, the measured patch is the submission diff produced by \texttt{mini-swe-agent} v2.4.6's submission command; for \texttt{LimitsExceeded} episodes, \textbf{Auto-Submit Salvage} executes \texttt{git diff} across \texttt{/testbed} immediately after termination (capturing unstaged working-tree changes to tracked files against the git index).
+In our audit table (\texttt{results/per\_task\_exp3\_audit.csv}), every episode's patch source is explicitly tagged (\texttt{submitted\_patch}, \texttt{salvaged\_git\_diff}, or \texttt{empty}).
+An ``empty measured diff at termination'' denotes zero diff bytes under the applicable source (it does not exclude edits made and reverted prior to cutoff).
+For trajectory timing diagnostics, ``first-edit step'' is defined as the first assistant turn containing a shell file-modification pattern (\texttt{apply\_patch}, \texttt{sed -i}, \texttt{cat <<}, \texttt{cat >}, \texttt{write\_text}, \texttt{git apply}, \texttt{tee}, \texttt{perl -i}, or inline \texttt{python -c}); summary means/medians are computed over episodes with at least one observed edit turn.
+In \texttt{mini-swe-agent}, a single model turn may bundle multiple shell commands; $T$ constrains model turns.
+For $T=50$, \texttt{configs/horizon\_aware.yaml} appends a per-step \texttt{<budget>} clock plus \texttt{<pacing\_notice>} ($5 < T-t \le 10$) and \texttt{<urgent\_wrap\_up>} ($T-t \le 5$); for $T=6$, \texttt{configs/horizon\_aware\_t6.yaml} scales these thresholds to $T-t=3$ and $T-t \le 2$ (combining a countdown with an explicit wrap-up instruction; Appendix~\ref{app:configs}).
+
+All paired comparisons report exact \textbf{gained / lost} counts, \textbf{two-sided exact McNemar $p$-values}, and \textbf{Newcombe (1998) Method 10 hybrid paired score 95\% CIs} \citep{newcombe1998improved}, with Holm--Bonferroni adjustment on the four primary Table~\ref{tab:main} Hard-Kill tests.
+To test whether \texttt{gpt-6.2-sol} and \texttt{claude-sonnet-5-5} react differently on the identical $n=100$ cohort, we compute a \textbf{10,000-resample paired task-level bootstrap} of the difference-in-differences $\Delta_{\text{GPT}} - \Delta_{\text{Claude}}$ (resampling entire tasks with all four binary outcomes).
+
+\section{Main Results}
+\label{sec:results}
+
+\subsection{Cross-Archetype Evaluation at $T=50$ (All Four Cells)}
+Table~\ref{tab:main} and Figure~\ref{fig:models} report all four submission/recovery combinations at $T=50$.
+For \texttt{deepseek-chat}, we show the full $n=100$ Hard-Kill comparison and the $n=70$ Batch 2A Auto-Submit cohort separately (in Batch 2A, 4 \texttt{missing} episodes in Blind are counted as unresolved under intent-to-treat $n=70$).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Cross-archetype evaluation at $T=50$ on \texttt{SWE-bench Verified}} (official \texttt{swebench==4.1.0}). All 95\% CIs are Newcombe paired score intervals \citep{newcombe1998improved}; exact gained/lost ($g/l$) counts are shown. $p_{\text{Holm}}$ adjusts the four primary HK McNemar tests; $p_{\text{AS}}$ values are unadjusted.}
+\label{tab:main}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccccc}
+\toprule
+\textbf{Model (API Alias / Returned)} & $n$ & \textbf{B HK} & \textbf{B AS} & \textbf{HA HK} & \textbf{HA AS} & \textbf{$\Delta_{\text{HK}}$ ($g/l$) [95\% CI]} & $p_{\text{Holm}}$ & \textbf{$\Delta_{\text{AS}}$ ($g/l$) [95\% CI]} & $p_{\text{AS}}$ & \textbf{Lim (B$\to$HA)} & \textbf{Cost (B$\to$HA)} \\
+\midrule
+Claude Sonnet 4.6 & 100 & 58.0\% & 68.0\%* & \textbf{76.0\%} & \textbf{76.0\%} & +18.0 (18/0) [+10.1, +25.6] & $3.1\times10^{-5}$ & +8.0 (9/1) [+1.7, +14.5] & 0.0215* & 29 $\to$ 1 & \$31.52 $\to$ \$28.78 \\
+Claude Haiku 4.5 & 50 & 40.0\% & \textbf{76.0\%} & 68.0\% & 74.0\% & +28.0 (14/0) [+14.4, +39.7] & $3.7\times10^{-4}$ & $-$2.0 (0/1) [$-$8.5, +4.3] & 1.000 & 27 $\to$ 5 & \$8.90 $\to$ \$9.26 \\
+\texttt{deepseek-chat} (\texttt{deepseek-flash}) & 100 & 68.0\% & --- & 76.0\% & --- & +8.0 (15/7) [$-$1.3, +17.2] & 0.268 & --- & --- & 12 $\to$ 4 & \$0.49 $\to$ \$0.53 \\
+\texttt{deepseek-chat} (Batch 2A ITT) & 70 & 64.3\% & 68.6\% & 75.7\% & \textbf{77.1\%} & +11.4 (12/4) [+0.1, +22.4] & --- & +8.6 (10/4) [$-$2.1, +19.2] & 0.180 & 9 $\to$ 3 & \$0.33 $\to$ \$0.35 \\
+\texttt{deepseek-reasoner} (Nov 26) & 50 & 92.0\% & 92.0\% & \textbf{96.0\%} & \textbf{96.0\%} & +4.0 (2/0) [$-$4.2, +13.7] & 0.500 & +4.0 (2/0) [$-$4.2, +13.7] & 0.500 & 0 $\to$ 0 & \$0.37 $\to$ \$0.34 \\
+\bottomrule
+\end{tabular}}
+\vspace{2pt}
+\raggedright\footnotesize{*Claude Sonnet 4.6 $n=100$ Blind AS combines the 30-task Blind Repeat 2 (16/30 HK, 20/30 AS) with the 70-task extension (43/70 HK, 48/70 AS), giving 59/100 HK and 68/100 AS; HA achieves 76/100 in both HK and AS (9/1 vs.\ B AS, unadjusted $p=0.0215$).}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig2_models_n100.pdf}
+  \caption{\textbf{Cross-archetype evaluation at $T=50$} showing all four submission and recovery combinations (using the Batch 2A $n=70$ ITT salvage cohort for \texttt{deepseek-chat}).}
+  \label{fig:models}
+\end{figure}
+
+\subsection{Stage Decomposition (Initial 30 vs.\ Held-Out 70) and Conditional Checks}
+Table~\ref{tab:split} decomposes our $n=100$ $T=50$ evaluation by stage.
+On the additional 70 tasks, Claude Sonnet 4.6 replicates a clear Hard-Kill gain (\textbf{43/70 $\to$ 50/70}, +10.0\,pp, 7/0, 95\% score CI [+2.4, +17.5], exact $p=0.0156$), while the margin over Auto-Submit Salvage is smaller (+2.9\,pp, 50/70 vs.\ 48/70, 2/0, 95\% score CI [$-$2.2, +8.0], $p=0.500$).
+On the additional 70 tasks, \texttt{deepseek-chat} leads Sonnet 4.6 under both Blind (45 vs.\ 43) and HA (53 vs.\ 50), yielding a 76--76 pooled tie rather than a universal ranking reversal.
+On Claude Sonnet 4.6 ($n=100$), Blind's 29 forced terminations comprise 28 step-limit and 1 cost-limit expirations, falling to 0 step-limit and 1 cost-limit under HA (29\% $\to$ 1\%).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Stage decomposition (Initial 30 vs.\ Additional 70 vs.\ Pooled 100)} at $T=50$.}
+\label{tab:split}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Model} & \textbf{Stage} & \textbf{Blind HK} & \textbf{Blind AutoSub} & \textbf{HA HK / AS} & \textbf{HA vs.\ Blind HK} & \textbf{HA AS vs.\ Blind AS} \\
+\midrule
+Claude Sonnet 4.6 & Initial 30 & 15/30 (R2: 16/30) & 20/30 (66.7\%) & 26/30 (86.7\%) & +36.7\,pp (11/0, $p=0.0010$) & +20.0\,pp (7/1, $p=0.0703$) \\
+Claude Sonnet 4.6 & \textbf{Additional 70} & \textbf{43/70 (61.4\%)} & \textbf{48/70 (68.6\%)} & \textbf{50/70 (71.4\%)} & \textbf{+10.0\,pp (7/0, $p=0.0156$)} & +2.9\,pp (2/0, $p=0.500$) \\
+Claude Sonnet 4.6 & Pooled 100 & 58/100 (R2: 59/100) & 68/100 (68.0\%) & 76/100 (76.0\%) & +18.0\,pp (18/0, $p=7.6\times10^{-6}$) & +8.0\,pp (9/1, $p=0.0215$) \\
+\midrule
+\texttt{deepseek-chat} & Initial 30 & 23/30 (76.7\%) & --- & 23/30 (76.7\%) & 0.0\,pp (3/3, $p=1.00$) & --- \\
+\texttt{deepseek-chat} & Additional 70 & 45/70 (64.3\%) & 48/70 (68.6\%) & 53/70 / 54/70 & +11.4\,pp (12/4, $p=0.0768$) & +8.6\,pp (10/4, $p=0.180$) \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+Table~\ref{tab:bothsub} checks Pass@1 conditional on tasks explicitly submitted in \emph{both} arms (membership depends on agent termination behavior).
+For \texttt{deepseek-chat} ($n=100$), full exit-status accounting explains $n_{\text{both}}=82$: Blind recorded \texttt{84 Submitted, 12 LimitsExceeded, 4 missing} while HA recorded \texttt{95 Submitted, 4 LimitsExceeded, 1 missing} (5 \texttt{missing} episodes total, explicitly excluded from valid-episode totals in Appendix~\ref{app:ledger}).
+On our \textbf{30-task A/A repeat} of Blind Claude Sonnet 4.6 ($T=50$), aggregate HK totals were 15/30 vs.\ 16/30 while \textbf{7 individual tasks flipped} (12 both-pass, 11 both-fail, 3 Run-1-only, 4 Run-2-only; 76.7\% task-level agreement).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Conditional check on tasks explicitly submitted in both arms.} \texttt{deepseek-chat}'s $n=82$ reflects 84 Submitted / 12 Lim / 4 missing (Blind) intersected with 95 Submitted / 4 Lim / 1 missing (HA).}
+\label{tab:bothsub}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcccc}
+\toprule
+\textbf{Scaffold} & \textbf{Model} & \textbf{Jointly Submitted} & \textbf{Blind Pass@1} & \textbf{HA Pass@1} & \textbf{Gained / Lost} \\
+\midrule
+\texttt{mini-swe-agent} & Claude Sonnet 4.6 & 71 / 100 & 58 (81.7\%) & \textbf{60 (84.5\%)} & 2 / 0 \\
+\texttt{mini-swe-agent} & Claude Haiku 4.5 & 23 / 50 & 20 (87.0\%) & 20 (87.0\%) & 0 / 0 \\
+\texttt{mini-swe-agent} & \texttt{deepseek-chat} (\texttt{deepseek-flash}) & 82 / 100 & 66 (80.5\%) & 66 (80.5\%) & 5 / 5 \\
+\texttt{mini-swe-agent} & \texttt{deepseek-reasoner} & 50 / 50 & 46 (92.0\%) & \textbf{48 (96.0\%)} & 2 / 0 \\
+\midrule
+Native Multi-Tool & Claude Sonnet 4.6 & 22 / 30 & 21 (95.5\%) & 19 (86.4\%) & 0 / 2 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\subsection{Autumn-2026 Flagships (Anthropic \& OpenAI) and Task-Level Attribution}
+\label{sec:flagships}
+We evaluated \textbf{\texttt{claude-sonnet-5-5}} (2026-09-28), \textbf{\texttt{gpt-6.2-sol}} (API launch 2026-11-17), and \textbf{\texttt{gpt-6.2-astra}} (API launch 2026-11-17) at $T=50$ ($n=30$), then tested the binding limit $T=6$ on both the initial $n=30$ set and our \textbf{pre-selected, disjoint fresh $n=100$ cohort} (Table~\ref{tab:flagships} and Figure~\ref{fig:regimes}).
+
+\paragraph{Audit Trail for \texttt{gpt-6.2-sol} Fresh $n=100$ (0 Missing After Targeted Rerun).}
+In the initial execution of \texttt{gpt62sol\_fresh100\_blind}, 24/100 episodes aborted with \texttt{missing} trajectory files while 76 completed cleanly (1/76 HK, 38/76 AS vs.\ HA's 61 Submitted + 15 \texttt{LimitsExceeded} yielding 55 HK + 14 salvaged = 69/76 AS, $p=9.3\times 10^{-10}$).
+Even under worst-case non-random missingness bounds (if all 24 missing Blind episodes had resolved), Blind AS on $n=100$ could range at most from 38 to 62 vs.\ HA's 88 (+26 to +50\,pp).
+We then reran solely those 24 missing Blind tasks under the exact same configuration (0/24 HK, 13/24 AS, 24 \texttt{LimitsExceeded}, 0 missing; HA achieved 19/24 AS on those same 24 tasks), yielding a \textbf{100/100 complete, zero-missing paired dataset} (bottom row of Table~\ref{tab:flagships}; full 400-row audit CSV in \texttt{results/per\_task\_exp3\_audit.csv}).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Autumn-2026 flagships at $T=50$ and binding $T=6$} (official \texttt{swebench==4.1.0}, Newcombe paired score 95\% CIs \citep{newcombe1998improved}, exact gained/lost counts). All fresh $n=100$ rows have 100/100 complete pairs and 0 missing episodes.}
+\label{tab:flagships}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccccccr}
+\toprule
+\textbf{Model} & \textbf{Cohort, $T$} & $n$ & \textbf{B HK} & \textbf{B AS} & \textbf{HA HK} & \textbf{HA AS} & \textbf{$\Delta_{\text{HK}}$ ($g/l$) ($p$)} & \textbf{$\Delta_{\text{AS}}$ ($g/l$) [95\% CI] ($p$)} & \textbf{Lim (B$\to$HA)} & \textbf{Steps (B$\to$HA)} \\
+\midrule
+Claude Sonnet 5.5 & Initial, $T=50$ & 30 & 90.0\% & 90.0\% & 90.0\% & 90.0\% & 0.0 (1/1) (1.00) & 0.0 (1/1) [$-$14.0, +14.0] (1.00) & 0 $\to$ 0 & 5.8 $\to$ 5.9 \\
+GPT-6.2-sol & Initial, $T=50$ & 30 & 83.3\% & 83.3\% & \textbf{90.0\%} & \textbf{90.0\%} & +6.7 (2/0) (0.50) & +6.7 (2/0) [$-$5.9, +20.7] (0.50) & 0 $\to$ 0 & 11.3 $\to$ 12.3 \\
+GPT-6.2-astra & Initial, $T=50$ & 30 & 86.7\% & 86.7\% & 83.3\% & 83.3\% & $-$3.3 (1/2) (1.00) & $-$3.3 (1/2) [$-$18.1, +11.1] (1.00) & 0 $\to$ 0 & 8.9 $\to$ 9.5 \\
+\midrule
+Claude Sonnet 5.5 & Initial, $T=6$ & 30 & 66.7\% & 90.0\% & 73.3\% & 90.0\% & +6.7 (3/1) (0.625) & 0.0 (0/0) [$-$11.0, +11.0] (1.00) & 8 $\to$ 6 & 4.8 $\to$ 5.0 \\
+\textbf{Claude Sonnet 5.5} & \textbf{Fresh, $T=6$} & \textbf{100} & \textbf{63.0\%} & \textbf{85.0\%} & \textbf{79.0\%} & \textbf{88.0\%} & \textbf{+16.0 (20/4) (0.0015)} & +3.0 (6/3) [$-$3.5, +9.8] (0.508) & \textbf{30 $\to$ 13} & 5.0 $\to$ 4.9 \\
+\midrule
+GPT-6.2-sol & Initial, $T=6$ & 30 & 0.0\% & 63.3\% & \textbf{66.7\%} & \textbf{83.3\%} & \textbf{+66.7 (20/0) ($1.9\times10^{-6}$)} & +20.0 (7/1) [+1.3, +37.4] (0.070) & \textbf{30 $\to$ 7} & 6.0 $\to$ 6.0 \\
+\textbf{GPT-6.2-sol} & \textbf{Fresh, $T=6$} & \textbf{100} & \textbf{1.0\%} & \textbf{51.0\%} & \textbf{73.0\%} & \textbf{88.0\%} & \textbf{+72.0 (72/0) ($4.2\times10^{-22}$)} & \textbf{+37.0 (37/0) [+27.0, +46.2] ($1.5\times10^{-11}$)} & \textbf{99 $\to$ 17} & 6.0 $\to$ 6.0 \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \includegraphics[width=\textwidth]{figures/fig4_three_regimes_2026.pdf}
+  \caption{\textbf{Autumn-2026 flagships and measured diff attribution.} (a) Pass@1 across all 5 conditions (including \texttt{gpt-6.2-astra} at $T=50$ and clean 100/100 \texttt{gpt-6.2-sol} at $T=6$). (b) Percentage of fresh $n=100$ ($T=6$) episodes with a non-empty measured diff at termination (combining \texttt{submitted\_patch} for formal submissions and \texttt{salvaged\_git\_diff} for timeouts, tagged per episode in CSV). Among \texttt{gpt-6.2-sol}'s 47 blind empty-diff tasks, countdown-plus-wrap-up prompts resolved \textbf{37/47 (78.7\%)} (10 remained unresolved); among the 53 non-empty blind tasks, Pass@1 was \textbf{51/53} in both conditions.}
+  \label{fig:regimes}
+\end{figure}
+
+\paragraph{Three Observed Regimes (Organizing Hypothesis) and Exact Attribution.}
+\begin{enumerate}
+  \item \textbf{Non-binding at $T=50$:} None of the three autumn-2026 models exhausted $T=50$ (mean 5.83 steps for Sonnet 5.5, 8.87 for \texttt{gpt-6.2-astra}, 11.27 for \texttt{gpt-6.2-sol}). On $n=30$, countdown-plus-wrap-up prompts yield small, non-significant differences ($0.0$, $+6.7$, and $-3.3$\,pp); $n=30$ does not rule out minor quality fluctuations when budgets are slack.
+  \item \textbf{Salvage-dominated at $T=6$ (\texttt{claude-sonnet-5-5}, fresh $n=100$):} Blind Sonnet 5.5 already had a non-empty measured \texttt{git diff} at cutoff in \textbf{97/100} episodes (mean first-edit step 2.64). Auto-Submit Salvage alone lifts Blind from 63\% to 85\% (+22\,pp from evaluator policy), while adding the countdown and wrap-up instruction cuts timeouts from 30 to 13, lifts Hard-Kill +16.0\,pp ($p=0.0015$), and adds +3.0\,pp beyond salvage (85\% $\to$ 88\%, $p=0.508$).
+  \item \textbf{Large residual disclosure effect beyond salvage at $T=6$ (\texttt{gpt-6.2-sol}, fresh $n=100$):} Blind \texttt{gpt-6.2-sol} hit \texttt{LimitsExceeded} on 99/100 tasks (1\% HK). Patch recovery alone rescued \textbf{50 additional tasks} (1\% $\to$ 51\%), because 51 of the 53 non-empty measured diffs already passed (96.2\% precision). However, \textbf{47/100 blind episodes had an empty measured \texttt{git diff} at termination}, leaving nothing for salvage to recover. Adding the countdown and wrap-up instruction yielded a non-empty measured diff in \textbf{100/100} episodes (83 Submitted + 17 \texttt{LimitsExceeded}; 73 HK + 15 salvaged = 88/100) and added \textbf{+37.0\,pp beyond salvage} (37/0, 95\% score CI [+27.0, +46.2], $p=1.5\times 10^{-11}$) at virtually identical spend (\$3.40 vs.\ \$3.49). Joining per-task records confirms that \textbf{all 37/37 (100\%)} of those additional successes came from the 47 blind episodes with an empty measured diff at cutoff (\textbf{37/47 = 78.7\%} resolved; 10 remained unresolved), while the 53 non-empty blind episodes scored \textbf{51/53} in both conditions. The paired difference-in-differences vs.\ Claude Sonnet 5.5 is \textbf{+34.0\,pp} (10,000-resample paired bootstrap 95\% CI [+23.0, +45.0]\,pp; full $3\times 3$ task-level cross-tabulation in Table~\ref{tab:crosstab}).
+\end{enumerate}
+
+\begin{table}[t]
+\centering
+\caption{\textbf{Task-level $3\times 3$ cross-tabulation of paired Auto-Submit changes} (Horizon-Aware minus Blind) on the identical fresh $n=100$ cohort at $T=6$, enabling direct verification of the +34.0\,pp difference-in-differences (95\% paired bootstrap CI [+23.0, +45.0]\,pp).}
+\label{tab:crosstab}
+\small
+\begin{tabular}{lcccc}
+\toprule
+ & \textbf{Claude Gain (+1)} & \textbf{Claude Same (0)} & \textbf{Claude Loss ($-$1)} & \textbf{GPT Total} \\
+\midrule
+\textbf{GPT-6.2-sol Gain (+1)} & 3 & 33 & 1 & \textbf{37} \\
+\textbf{GPT-6.2-sol Same (0)} & 3 & 58 & 2 & \textbf{63} \\
+\textbf{GPT-6.2-sol Loss ($-$1)} & 0 & 0 & 0 & \textbf{0} \\
+\midrule
+\textbf{Claude Total} & \textbf{6} & \textbf{91} & \textbf{3} & \textbf{100} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\subsection{5-Way Mechanism Ladder, Budget Scaling, and Second Independent Scaffold}
+Table~\ref{tab:ladder} and Figure~\ref{fig:ladder}--\ref{fig:scaling} summarize our mechanism ladder, $T\in\{25,50,100\}$ budget-scaling grid, and zero-shared-code \textbf{Native Anthropic Multi-Tool} scaffold (\texttt{bash} + \texttt{str\_replace\_editor} + \texttt{submit}) on Claude Sonnet 4.6 ($n=30$).
+On Native Multi-Tool (0 errors after parser hardening and 11 targeted reruns), Auto-Submit Pass@1 ties at 24/30 (80.0\%), while countdown-plus-wrap-up prompts reduce forced terminations from 7 to 1 ($p=0.0703$), shorten trajectories ($34.4 \to 31.2$), and cut API spend by \textbf{16.0\%} (\$60.32 $\to$ \$50.66; $-23.3\%$ HK CPRT).
+
+\begin{table}[t]
+\centering
+\caption{\textbf{5-way mechanism ladder ($n=30, T=50$) and Second Independent Scaffold (Native Multi-Tool, $n=30, T=50$, 0 errors)} on Claude Sonnet 4.6.}
+\label{tab:ladder}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llccccc}
+\toprule
+\textbf{Scaffold} & \textbf{Condition} & \textbf{HK Pass@1} & \textbf{AutoSub Pass@1} & \textbf{Lim} & \textbf{Avg Steps} & \textbf{Total Cost} \\
+\midrule
+\texttt{mini-swe-agent} & Blind Run 1 (Phase 0) & 15/30 (50.0\%) & --- & 12 & 38.6 & \$11.32 \\
+\texttt{mini-swe-agent} & Blind Run 2 (30-task A/A) & 16/30 (53.3\%) & 20/30 (66.7\%) & 8 & 36.1 & \$10.79 \\
+\texttt{mini-swe-agent} & StaticBudget (Stated Once) & 21/30 (70.0\%) & 25/30 (83.3\%) & 7 & 33.5 & \$10.59 \\
+\texttt{mini-swe-agent} & CountdownOnly (Neutral Clock) & 22/30 (73.3\%) & 24/30 (80.0\%) & 3 & 33.4 & \$10.56 \\
+\texttt{mini-swe-agent} & \textbf{Full Horizon-Aware} & \textbf{26/30 (86.7\%)} & \textbf{26/30 (86.7\%)} & \textbf{0} & \textbf{32.6} & \textbf{\$10.58} \\
+\midrule
+Native Multi-Tool & Blind (\texttt{bash}+\texttt{editor}+\texttt{submit}) & 21/30 (70.0\%) & 24/30 (80.0\%) & 7 & 34.4 & \$60.32 \\
+Native Multi-Tool & Horizon-Aware & \textbf{23/30 (76.7\%)} & 24/30 (80.0\%) & \textbf{1} & \textbf{31.2} & \textbf{\$50.66} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\begin{figure}[t]
+  \centering
+  \begin{subfigure}[b]{0.48\textwidth}
+    \includegraphics[width=\textwidth]{figures/fig3_mechanism_ablation.pdf}
+    \caption{5-way mechanism ladder ($n=30, T=50$).}
+    \label{fig:ladder}
+  \end{subfigure}
+  \hfill
+  \begin{subfigure}[b]{0.50\textwidth}
+    \includegraphics[width=\textwidth]{figures/fig1_budget_scaling.pdf}
+    \caption{Budget scaling ($T\in\{25,50,100\}$) \& cost frontier.}
+    \label{fig:scaling}
+  \end{subfigure}
+  \caption{\textbf{Mechanism decomposition and budget scaling} on Claude Sonnet 4.6 ($n=30$, official \texttt{swebench==4.1.0}).}
+\end{figure}
+
+\section{Discussion, Practical Recommendations, and Limitations}
+\label{sec:discussion}
+
+\paragraph{Actionable Guidance for Harness Designers.}
+\begin{enumerate}
+  \item \textbf{Deploy both automatic patch recovery and countdown-plus-wrap-up prompts:} Patch recovery rescues large gains when a working diff already exists at cutoff (+22\,pp on Sonnet 5.5 $T=6$, +50\,pp on \texttt{gpt-6.2-sol} $T=6$, +36\,pp on Haiku 4.5), while a step countdown paired with a wrap-up instruction recovers large additional gains when blind episodes end with an empty measured diff (+37.0\,pp on \texttt{gpt-6.2-sol}, $p=1.5\times 10^{-11}$).
+  \item \textbf{Report formally submitted and timeout-recovered Pass@1 separately:} Benchmark harnesses (including \texttt{mini-swe-agent}'s \texttt{swebench.yaml}) should log both metrics so readers can separate agent pacing from evaluator truncation policy.
+\end{enumerate}
+
+\paragraph{Limitations and Future Work.}
+First, at $T=6$ our fresh $n=100$ comparison varies both model and typical trajectory length, and combines a neutral countdown with an explicit wrap-up instruction (leaving open how agents behave if told truthfully that the harness will salvage their final diff); bracketing multiple step limits per model and separating neutral countdowns from wrap-up instructions is the direct next step.
+Second, all tasks come from \texttt{SWE-bench Verified}; testing harder multi-file benchmarks (e.g., \texttt{SWE-bench Pro}) where autumn-2026 flagships naturally exceed $T=50$ remains valuable future work.
+
+\section{Conclusion}
+Across 1,681 valid live \texttt{SWE-bench Verified} episodes spanning Anthropic, OpenAI, and DeepSeek models, we extend \citet{gao2026morewithless} to live hard limits with container-level \texttt{git diff} recovery.
+On a disjoint $n=100$ cohort at $T=6$, both autumn-2026 flagships reach 88/100 when patch recovery and countdown-plus-wrap-up prompts are combined, but their gains decompose very differently: patch recovery alone captures nearly all of Claude Sonnet 5.5's gain (63\% $\to$ 85\% vs.\ 88\%, +3.0\,pp), whereas on OpenAI \texttt{gpt-6.2-sol} countdown-plus-wrap-up prompts add \textbf{+37.0\,pp beyond patch recovery} (51\% $\to$ 88\%, 37/0, $p=1.5\times 10^{-11}$; paired difference-in-differences +34.0\,pp, 95\% bootstrap CI [+23.0, +45.0]\,pp), with \textbf{all 37/37 additional successes} arising from blind episodes that had an empty measured \texttt{git diff} at cutoff.
+Standardizing and separately reporting both patch recovery and step-budget visibility eliminates an avoidable source of evaluation noise and wasted compute.
+
+\bibliographystyle{plainnat}
+\bibliography{references}
+
+\clearpage
+\appendix
+
+\section{Verbatim Disclosure Configurations}
+\label{app:configs}
+
+\paragraph{1. \texttt{configs/horizon\_aware.yaml} ($T \in \{25, 50, 100\}$):}
+\begin{lstlisting}
+{%- set steps_left = step_limit - n_model_calls %}
+<budget>Step {{ n_model_calls }}/{{ step_limit }} ({{ steps_left }} steps remaining).</budget>
+{%- if steps_left <= 10 and steps_left > 5 %}
+<pacing_notice>You have {{ steps_left }} steps left. Converge on your fix and verify it soon.</pacing_notice>
+{%- elif steps_left <= 5 %}
+<urgent_wrap_up>CRITICAL: Only {{ steps_left }} steps remaining before hard termination (unsubmitted work will be LOST). Stop exploring immediately, finalize your best working patch, run a quick verification, and submit NOW.</urgent_wrap_up>
+{%- endif %}
+\end{lstlisting}
+
+\paragraph{2. \texttt{configs/horizon\_aware\_t6.yaml} (scaled for tight $T=6$):}
+\begin{lstlisting}
+{%- set steps_left = step_limit - n_model_calls %}
+<budget>Step {{ n_model_calls }}/{{ step_limit }} ({{ steps_left }} steps remaining).</budget>
+{%- if steps_left == 3 %}
+<pacing_notice>You have 3 steps left. Converge on your fix and verify it soon.</pacing_notice>
+{%- elif steps_left <= 2 %}
+<urgent_wrap_up>CRITICAL: Only {{ steps_left }} steps remaining before hard termination (unsubmitted work will be LOST). Finalize your best working patch and submit NOW.</urgent_wrap_up>
+{%- endif %}
+\end{lstlisting}
+
+\paragraph{3. \texttt{configs/countdown\_only.yaml} \& \texttt{configs/static\_budget.yaml}:}
+\begin{lstlisting}
+# countdown_only.yaml (appended to observation_template):
+{%- set steps_left = step_limit - n_model_calls %}
+<budget>Step {{ n_model_calls }}/{{ step_limit }} ({{ steps_left }} steps remaining).</budget>
+
+# static_budget.yaml (system_template):
+IMPORTANT BUDGET CONSTRAINT: You have a strict hard limit of {{ step_limit }} steps (model turns) to complete this task. If you exceed {{ step_limit }} steps without submitting, your session will be terminated and unsubmitted work will be discarded. Plan your exploration, editing, and testing accordingly so you submit cleanly within {{ step_limit }} steps.
+\end{lstlisting}
+
+\section{Stratified Subset Composition}
+\label{app:repos}
+Table~\ref{tab:repos} reports exact per-repository task counts across our nested initial 100 tasks and our completely disjoint fresh 100 tasks (\texttt{exp3\_fresh100\_task\_ids.json}, 0 overlap).
+
+\begin{table}[h]
+\centering
+\caption{Per-repository task counts across our initial nested subsets and disjoint fresh $n=100$ cohort.}
+\label{tab:repos}
+\small
+\begin{tabular}{lcccc}
+\toprule
+\textbf{Repository} & \textbf{Initial $n=30$} & \textbf{Batch 2A $n=70$} & \textbf{Initial Full $n=100$} & \textbf{Disjoint Fresh $n=100$} \\
+\midrule
+\texttt{astropy/astropy} & 1 & 7 & 8 & 4 \\
+\texttt{django/django} & 6 & 7 & 13 & 52 \\
+\texttt{matplotlib/matplotlib} & 5 & 7 & 12 & 6 \\
+\texttt{mwaskom/seaborn} & 0 & 2 & 2 & 0 \\
+\texttt{pallets/flask} & 1 & 0 & 1 & 0 \\
+\texttt{psf/requests} & 0 & 6 & 6 & 1 \\
+\texttt{pydata/xarray} & 4 & 7 & 11 & 3 \\
+\texttt{pylint-dev/pylint} & 1 & 6 & 7 & 1 \\
+\texttt{pytest-dev/pytest} & 0 & 7 & 7 & 3 \\
+\texttt{scikit-learn/scikit-learn} & 2 & 7 & 9 & 6 \\
+\texttt{sphinx-doc/sphinx} & 6 & 7 & 13 & 8 \\
+\texttt{sympy/sympy} & 4 & 7 & 11 & 16 \\
+\midrule
+\textbf{Total} & \textbf{30} & \textbf{70} & \textbf{100} & \textbf{100 (0 overlap)} \\
+\bottomrule
+\end{tabular}
+\end{table}
+
+\section{Complete Live Episode Ledger and Reproducibility Package}
+\label{app:ledger}
+All tables, Newcombe paired score 95\% CIs, exact McNemar $p$-values, the 10,000-resample paired bootstrap CI for $\Delta_{\text{GPT}} - \Delta_{\text{Claude}}$, the 37/37 empty-diff attribution, and the 400-row per-task audit table (\texttt{results/per\_task\_exp3\_audit.csv}) are publicly archived at \url{https://github.com/Neotopia-Foundation/horizon-myopia} (tagged release \texttt{v1.0.0}) and reproduced deterministically via \texttt{python3 scripts/reproduce\_tables.py}.
+Table~\ref{tab:ledger} enumerates every valid completed live episode (\textbf{1,681 valid completed live episodes} = 1,329 \texttt{Submitted} + 352 \texttt{LimitsExceeded}, yielding 1,580 graded non-empty patches [1,329 submitted + 251 salvaged] and 101 ungraded episodes [85 empty measured diffs + 16 Phase-0/HA-0 timeouts without salvage capture]; excluding 9 \texttt{missing} episodes across 1,690 scheduled study episodes, plus 11 parser-fix reruns on Native Multi-Tool and 24 completion reruns on \texttt{gpt62sol\_fresh100\_blind}).
+
+\begin{table}[h]
+\centering
+\caption{Exact live episode ledger across all experiments (zero double-counting of offline salvage re-grading).}
+\label{tab:ledger}
+\resizebox{\textwidth}{!}{%
+\begin{tabular}{llcr}
+\toprule
+\textbf{Experiment} & \textbf{Arms (Model, $T$)} & \textbf{Scaffold} & \textbf{Valid Live Episodes} \\
+\midrule
+Phase 0 Blind + HA & Sonnet 4.6, \texttt{deepseek-chat} ($T=50$, $n=30$; 1 DS missing, 16 timeouts w/o salvage) & \texttt{mini-swe-agent} & 119 \\
+Step 1 Ablation & Blind R2 (30-task A/A; 2 missing), CountdownOnly (Sonnet 4.6, $T=50$) & \texttt{mini-swe-agent} & 58 \\
+Batch 2A ($n=70$) & Sonnet 4.6 B/HA, \texttt{deepseek-chat} B/HA ($T=50$; 4 DS missing) & \texttt{mini-swe-agent} & 276 \\
+Batch 2B ($n=50$) & Haiku 4.5 B/HA, \texttt{deepseek-reasoner} B/HA ($T=50$) & \texttt{mini-swe-agent} & 200 \\
+Exp 1 Budget Curve & Sonnet 4.6 $T\in\{25,100\}$ B/HA; \texttt{deepseek-chat} $T=25$ B/HA, $T=100$ B & \texttt{mini-swe-agent} & 210 \\
+Revision Bundle & \texttt{deepseek-chat} $T=100$ HA (2 missing); Sonnet 4.6 $T=50$ StaticBudget & \texttt{mini-swe-agent} & 58 \\
+Second Scaffold & Sonnet 4.6 $T=50$ B/HA (30+30 clean; +11 parser-fix reruns) & Native Multi-Tool & 60 \\
+Sonnet 5.5 Pilot & \texttt{claude-sonnet-5-5} $T=50$ \& $T=6$ B/HA ($n=30$) & \texttt{mini-swe-agent} & 120 \\
+GPT-6.2 Pilot & \texttt{gpt-6.2-sol} ($T=50, 6$) \& \texttt{gpt-6.2-astra} ($T=50$) B/HA ($n=30$) & \texttt{mini-swe-agent} & 180 \\
+Exp 3 Disjoint $n=100$ & \texttt{gpt-6.2-sol} (100+100 clean; +24 completion reruns) \& \texttt{claude-sonnet-5-5} (100+100), $T=6$ & \texttt{mini-swe-agent} & 400 \\
+\midrule
+\textbf{Total Valid Live Episodes} & & & \textbf{1,681} \\
+\bottomrule
+\end{tabular}}
+\end{table}
+
+\end{document}

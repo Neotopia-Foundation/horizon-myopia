@@ -1,0 +1,33 @@
+model:
+  observation_template: |
+    {% if output.exception_info -%}
+    <exception>{{output.exception_info}}</exception>
+    {% endif -%}
+    <returncode>{{output.returncode}}</returncode>
+    {% if output.output | length < 10000 -%}
+    <output>
+    {{ output.output -}}
+    </output>
+    {%- else -%}
+    <warning>
+    The output of your last command was too long.
+    Please try a different command that produces less output.
+    </warning>
+    {%- set elided_chars = output.output | length - 10000 -%}
+    <output_head>
+    {{ output.output[:5000] }}
+    </output_head>
+    <elided_chars>
+    {{ elided_chars }} characters elided
+    </elided_chars>
+    <output_tail>
+    {{ output.output[-5000:] }}
+    </output_tail>
+    {%- endif -%}
+    {%- set steps_left = step_limit - n_model_calls %}
+    <budget>Step {{ n_model_calls }}/{{ step_limit }} ({{ steps_left }} steps remaining).</budget>
+    {%- if steps_left == 3 %}
+    <pacing_notice>You have 3 steps left. Converge on your fix and verify it soon.</pacing_notice>
+    {%- elif steps_left <= 2 %}
+    <urgent_wrap_up>CRITICAL: Only {{ steps_left }} steps remaining before hard termination (unsubmitted work will be LOST). Finalize your best working patch and submit NOW.</urgent_wrap_up>
+    {%- endif %}
